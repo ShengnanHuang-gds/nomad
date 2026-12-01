@@ -21,6 +21,8 @@ import json
 import os
 import pickle
 
+import cv2  # noqa: F401 — before torch on Windows (nomad_train)
+
 import numpy as np
 import torch
 import torch.nn.functional as F
@@ -59,10 +61,18 @@ class FrameImages(Dataset):
         return (x - self.mean) / self.std
 
 
-def split_keys(config, split):
-    data_config = config["datasets"]["go_stanford"]
+def _dataset_cfg(config):
+    ds = config["datasets"]
+    return ds["go_stanford"] if "go_stanford" in ds else next(iter(ds.values()))
+
+
+def split_keys(config, split, traj_subset=None):
+    data_config = _dataset_cfg(config)
     with open(os.path.join(data_config[split], "traj_names.txt")) as f:
         traj_names = [line.strip() for line in f if line.strip()]
+    if traj_subset is not None:
+        traj_subset = set(traj_subset)
+        traj_names = [t for t in traj_names if t in traj_subset]
     keys = []
     for traj_name in traj_names:
         with open(os.path.join(data_config["data_folder"], traj_name, "traj_data.pkl"), "rb") as f:
@@ -103,6 +113,11 @@ def main():
     parser.add_argument("--frames-only", action="store_true", help="Only the locked paired frames")
     parser.add_argument("--frames", default=PAIRED_FRAMES)
     parser.add_argument("--cache-root", default=CACHE_ROOT)
+    parser.add_argument(
+        "--traj",
+        default="",
+        help="Comma list to restrict frames (default: all trajs in split)",
+    )
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--num-workers", type=int, default=4)
     args = parser.parse_args()
@@ -110,7 +125,12 @@ def main():
         raise ValueError("--width and --height must be multiples of 14")
 
     config = load_config(args.config)
-    keys = paired_keys(args.frames, config["context_size"]) if args.frames_only else split_keys(config, args.split)
+    traj_subset = [t.strip() for t in args.traj.split(",") if t.strip()] or None
+    keys = (
+        paired_keys(args.frames, config["context_size"])
+        if args.frames_only
+        else split_keys(config, args.split, traj_subset)
+    )
     name = f"{args.split}_paired" if args.frames_only else args.split
     out_dir = os.path.join(args.cache_root, args.model, name)
     os.makedirs(out_dir, exist_ok=True)
@@ -119,7 +139,7 @@ def main():
     model = torch.hub.load("facebookresearch/dinov2", args.model, trust_repo=True, skip_validation=True)
     model = model.to(device).eval().half()
     loader = DataLoader(
-        FrameImages(config["datasets"]["go_stanford"]["data_folder"], keys, (args.width, args.height)),
+        FrameImages(_dataset_cfg(config)["data_folder"], keys, (args.width, args.height)),
         batch_size=args.batch_size,
         num_workers=args.num_workers,
     )

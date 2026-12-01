@@ -19,6 +19,8 @@ import glob
 import os
 import sys
 
+import cv2  # noqa: F401 — before torch on Windows when PYTHONPATH is set
+
 import matplotlib
 
 matplotlib.use("Agg")

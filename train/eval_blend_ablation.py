@@ -69,7 +69,7 @@ def main():
     )
     parser.add_argument(
         "--wp-dir-mode",
-        choices=("auto", "vm", "yaw_integrated"),
+        choices=("auto", "vm", "yaw_integrated", "path"),
         default="auto",
         help="Only used when recomputing wp dirs (no --waypoint-npz)",
     )
@@ -97,14 +97,23 @@ def main():
     goal = (take("target") / meters).astype(np.float32)
 
     cache_npz = args.waypoint_npz.strip() or os.path.join(args.run_dir, "eval_waypoint", "locked_per_frame.npz")
+    reused = False
     if os.path.isfile(cache_npz):
         cached = np.load(cache_npz)
-        wp_dir = cached["wp_dir"].astype(np.float32)
-        wp_kappa = cached["wp_kappa"].astype(np.float32)
-        end = cached["endpoint"].astype(np.float32)
-        print(f"Reused waypoint dirs from {cache_npz}")
-        assert len(wp_dir) == len(far), (len(wp_dir), len(far))
-    else:
+        cached_mode = str(cached["wp_dir_mode"]) if "wp_dir_mode" in cached.files else ""
+        if cached_mode == args.wp_dir_mode or (cached_mode == "" and args.wp_dir_mode == "auto"):
+            wp_dir = cached["wp_dir"].astype(np.float32)
+            wp_kappa = cached["wp_kappa"].astype(np.float32)
+            end = cached["endpoint"].astype(np.float32)
+            print(f"Reused waypoint dirs from {cache_npz} mode={cached_mode or 'untagged'}")
+            assert len(wp_dir) == len(far), (len(wp_dir), len(far))
+            reused = True
+        else:
+            print(
+                f"Skip cache {cache_npz}: stored mode {cached_mode or 'untagged'} "
+                f"!= requested {args.wp_dir_mode}"
+            )
+    if not reused:
         wp_head, _ = load_dino_head(os.path.join(args.run_dir, args.checkpoint), device)
         _p, rows_t, _meta = load_cache(CACHE_ROOT, "test_paired")
         feats_t = np.load(os.path.join(CACHE_ROOT, "test_paired", "features.npy"), mmap_mode="r")

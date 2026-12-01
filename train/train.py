@@ -1,3 +1,5 @@
+import cv2  # noqa: F401 — before torch on Windows when PYTHONPATH includes diffusion_policy
+
 import os
 import wandb
 import argparse

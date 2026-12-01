@@ -1,44 +1,44 @@
 {
   "R2": {
-    "run_dir": "C:\\Users\\61078\\Desktop\\nomad\\visualnav-transformer\\train\\logs/nomad\\nomad_e_r2_fair_20261107",
+    "run_dir": "C:\\Users\\61078\\Desktop\\nomad\\visualnav-transformer\\train\\logs\\nomad\\nomad_e_r2_fair_20261107_seed2",
     "best": {
-      "epoch": 4,
-      "nav_ade_cm": 12.828997647762298,
-      "ade_front4_cm": 5.190944445133209,
-      "ade_back4_cm": 20.467050878703596,
+      "epoch": 7,
+      "nav_ade_cm": 12.799586356431245,
+      "ade_front4_cm": 5.1579565274529156,
+      "ade_back4_cm": 20.441216249763965,
       "n_val": 500,
-      "nav_ade_turn_strict_cm": 17.9359201275738,
-      "ade_front4_turn_strict_cm": 6.809541377508958,
-      "ade_back4_turn_strict_cm": 29.062299077680127,
+      "nav_ade_turn_strict_cm": 17.9766359369783,
+      "ade_front4_turn_strict_cm": 6.830170367067383,
+      "ade_back4_turn_strict_cm": 29.123101423125295,
       "turn_strict_n": 169,
-      "per_frame_csv": "logs\\nomad\\nomad_e_r2_fair_20261107\\val_nav_ade_epoch4.csv",
-      "checkpoint": "C:\\Users\\61078\\Desktop\\nomad\\visualnav-transformer\\train\\logs/nomad\\nomad_e_r2_fair_20261107\\ema_4.pth",
-      "sha256": "bcd2ef1e69eb8e4f649395a11873988b98992a8a4e5cf67b07771be507928b9b"
+      "per_frame_csv": "logs\\nomad\\nomad_e_r2_fair_20261107_seed2\\val_nav_ade_epoch7.csv",
+      "checkpoint": "C:\\Users\\61078\\Desktop\\nomad\\visualnav-transformer\\train\\logs\\nomad\\nomad_e_r2_fair_20261107_seed2\\ema_7.pth",
+      "sha256": "596b406d3a41b9bc641ec4e5ac37c1fabd02be2f05c291f7bf4c60bc5c71d805"
     },
     "condition": "2D mu only"
   },
   "R18": {
-    "run_dir": "C:\\Users\\61078\\Desktop\\nomad\\visualnav-transformer\\train\\logs/nomad\\nomad_e_r18_fair_20261107",
+    "run_dir": "C:\\Users\\61078\\Desktop\\nomad\\visualnav-transformer\\train\\logs\\nomad\\nomad_e_r18_fair_20261107_seed2",
     "best": {
-      "epoch": 1,
-      "nav_ade_cm": 11.651542914845049,
-      "ade_front4_cm": 4.935802666749805,
-      "ade_back4_cm": 18.367283165082334,
+      "epoch": 2,
+      "nav_ade_cm": 11.698679548315704,
+      "ade_front4_cm": 4.932408010400832,
+      "ade_back4_cm": 18.464950973913073,
       "n_val": 500,
-      "nav_ade_turn_strict_cm": 15.878810269548696,
-      "ade_front4_turn_strict_cm": 6.22617452510098,
-      "ade_back4_turn_strict_cm": 25.531446093902787,
+      "nav_ade_turn_strict_cm": 15.861820191497634,
+      "ade_front4_turn_strict_cm": 6.167307777671948,
+      "ade_back4_turn_strict_cm": 25.55633239977106,
       "turn_strict_n": 169,
-      "per_frame_csv": "logs\\nomad\\nomad_e_r18_fair_20261107\\val_nav_ade_epoch1.csv",
-      "checkpoint": "C:\\Users\\61078\\Desktop\\nomad\\visualnav-transformer\\train\\logs/nomad\\nomad_e_r18_fair_20261107\\ema_1.pth",
-      "sha256": "53d5f5606f3aaccab5f5b208edf9e01ed6f680efdd1279fca1dfd7f7d99a072a"
+      "per_frame_csv": "logs\\nomad\\nomad_e_r18_fair_20261107_seed2\\val_nav_ade_epoch2.csv",
+      "checkpoint": "C:\\Users\\61078\\Desktop\\nomad\\visualnav-transformer\\train\\logs\\nomad\\nomad_e_r18_fair_20261107_seed2\\ema_2.pth",
+      "sha256": "a80086548c0b7334b7ec2e7addc246faf036f3779c9af2c00e7ad66d71f68782"
     },
     "condition": "2D mu + pathact8 16D"
   },
   "paired_all": {
-    "delta_r2_minus_r18_cm_mean": 1.1774547329172491,
-    "ci95_lo": 0.4205579515527266,
-    "ci95_hi": 2.001302460648047,
+    "delta_r2_minus_r18_cm_mean": 1.100906808115542,
+    "ci95_lo": 0.28567606039873755,
+    "ci95_hi": 1.9906152404435096,
     "n_pairs": 500,
     "align_key": "(traj_name,curr_t,goal_t) via manifest order"
   },

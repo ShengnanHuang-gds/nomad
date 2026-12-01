@@ -164,6 +164,7 @@ def main():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--out-dir", default="logs/revalidation/recon_blend")
+    parser.add_argument("--refresh-split", action="store_true")
     parser.add_argument("--wp-scale", type=float, default=1.0)
     parser.add_argument("--gate-wp-lo", type=float, default=90.0)
     parser.add_argument("--gate-wp-hi", type=float, default=90.0)
@@ -179,7 +180,15 @@ def main():
     os.makedirs(args.out_dir, exist_ok=True)
     config = load_config(args.config_b)
     # Zero-shot: put all usable trajs in test.
-    train_names, test_names = write_split(args.data_folder, args.split_root, test_frac=1.0, seed=args.seed)
+    if args.refresh_split:
+        train_names, test_names = write_split(args.data_folder, args.split_root, test_frac=0.3, seed=args.seed)
+    else:
+        test_path = os.path.join(args.split_root, "test", "traj_names.txt")
+        train_path = os.path.join(args.split_root, "train", "traj_names.txt")
+        with open(test_path, encoding="utf-8") as f:
+            test_names = [ln.strip() for ln in f if ln.strip()]
+        with open(train_path, encoding="utf-8") as f:
+            train_names = [ln.strip() for ln in f if ln.strip()]
     print(f"{args.dataset_name} trajs: train={len(train_names)} test={len(test_names)} folder={args.data_folder}")
 
     dataset = make_recon_dataset(

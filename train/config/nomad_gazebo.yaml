@@ -1,0 +1,66 @@
+project_name: nomad
+run_name: nomad_gazebo_ft
+
+use_wandb: False
+train: True
+batch_size: 16
+epochs: 4
+gpu_ids: [0]
+num_workers: 2
+lr: 5e-5
+optimizer: adamw
+clipping: False
+max_norm: 1.
+scheduler: "cosine"
+warmup: False
+seed: 42
+
+load_run: nomad/nomad_gazebo_ft_2026_11_16_14_21_34
+load_epoch: 30
+stop_epoch: 33
+
+model_type: nomad
+vision_encoder: nomad_vint
+encoding_size: 256
+obs_encoder: efficientnet-b0
+attn_unet: False
+cond_predict_scale: False
+mha_num_attention_heads: 4
+mha_num_attention_layers: 4
+mha_ff_dim_factor: 4
+down_dims: [64, 128, 256]
+
+num_diffusion_iters: 10
+goal_mask_prob: 0.5
+normalize: True
+context_type: temporal
+context_size: 3
+alpha: 1e-4
+
+distance:
+  min_dist_cat: 0
+  max_dist_cat: 20
+action:
+  min_dist_cat: 3
+  max_dist_cat: 20
+
+len_traj_pred: 8
+learn_angle: False
+
+image_size: [96, 96]
+datasets:
+  go_stanford:
+    data_folder: C:/Users/61078/Desktop/nomad/gazebo_sim
+    train: vint_train/data/data_splits/gazebo_house/train/
+    test: vint_train/data/data_splits/gazebo_house/test/
+    end_slack: 0
+    goals_per_obs: 2
+    negative_mining: True
+
+print_log_freq: 20
+image_log_freq: 0
+num_images_log: 0
+pairwise_test_freq: 0
+eval_fraction: 0.25
+wandb_log_freq: 0
+eval_freq: 999

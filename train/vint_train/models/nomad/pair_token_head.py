@@ -188,3 +188,121 @@ class PairTokenHead(nn.Module):
         c, s = torch.cos(ang), torch.sin(ang)
         x, y = path_xy[..., 0], path_xy[..., 1]
         return torch.stack([c * x - s * y, s * x + c * y], dim=-1)
+
+
+class PairDistanceHead(nn.Module):
+    """Multi-domain topological distance head over paired DINOv2 tokens.
+
+    Combines joint Transformer cross-attention over (curr, goal) tokens with
+    explicit yaw-tolerant cross-patch cosine similarity statistics so the head
+    stays accurate across fisheye/wide/pinhole FOVs and large heading offsets.
+    Returns non-negative distance in standardized NoMaD steps (shape [B]).
+    """
+
+    def __init__(
+        self,
+        dim_in: int = 384,
+        n_tokens: int = 49,
+        width: int = 256,
+        layers: int = 4,
+        heads: int = 8,
+        dropout: float = 0.1,
+        grid: tuple[int, int] = (6, 8),
+        use_sim_stats: bool = True,
+    ):
+        super().__init__()
+        self.dim_in = int(dim_in)
+        self.n_tokens = int(n_tokens)
+        self.grid = (int(grid[0]), int(grid[1]))
+        self.use_sim_stats = bool(use_sim_stats)
+
+        self.proj = nn.Sequential(nn.LayerNorm(dim_in), nn.Linear(dim_in, width))
+        self.pos = nn.Parameter(torch.zeros(1, n_tokens, width))
+        self.kind = nn.Parameter(torch.zeros(2, width))
+        self.cls = nn.Parameter(torch.zeros(1, 1, width))
+        for p in (self.pos, self.kind, self.cls):
+            nn.init.trunc_normal_(p, std=0.02)
+
+        layer = nn.TransformerEncoderLayer(
+            width, heads, 4 * width, dropout, activation="gelu", batch_first=True, norm_first=True
+        )
+        self.encoder = nn.TransformerEncoder(layer, layers, enable_nested_tensor=False)
+        self.norm = nn.LayerNorm(width)
+
+        # Precompute normalized 2D patch grid pairwise distances for spatial displacement feature
+        gh, gw = self.grid
+        ys, xs = torch.meshgrid(
+            torch.linspace(0.0, 1.0, gh),
+            torch.linspace(0.0, 1.0, gw),
+            indexing="ij",
+        )
+        coords = torch.stack([ys.reshape(-1), xs.reshape(-1)], dim=-1)  # [gh*gw, 2]
+        disp = torch.cdist(coords, coords) / (2.0 ** 0.5)  # [P, P] in [0, 1]
+        self.register_buffer("_grid_disp", disp, persistent=False)
+
+        sim_dim = 10 if self.use_sim_stats else 0
+        self.head = nn.Sequential(
+            nn.LayerNorm(width + sim_dim),
+            nn.Linear(width + sim_dim, 128),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(128, 1),
+        )
+
+    def _compute_sim_stats(self, curr: torch.Tensor, goal: torch.Tensor) -> torch.Tensor:
+        c = nn.functional.normalize(curr.float(), dim=-1)
+        g = nn.functional.normalize(goal.float(), dim=-1)
+        cls_cos = (c[:, 0] * g[:, 0]).sum(dim=-1)  # [B]
+
+        cp, gp = c[:, 1:], g[:, 1:]  # [B, P, D]
+        sim = torch.bmm(cp, gp.transpose(1, 2))  # [B, P, P]
+        diag_mean = sim.diagonal(dim1=1, dim2=2).mean(dim=-1)
+
+        row_max, row_arg = sim.max(dim=-1)  # [B, P]
+        col_max, _ = sim.max(dim=-2)  # [B, P]
+        row_sorted, _ = torch.sort(row_max, dim=-1)
+        col_sorted, _ = torch.sort(col_max, dim=-1)
+        p = row_max.shape[1]
+        i25 = max(0, min(p - 1, p // 4))
+        i75 = max(0, min(p - 1, (3 * p) // 4))
+        k_top = min(16, p)
+        top_mean = row_sorted[:, -k_top:].mean(dim=-1)
+
+        if p == self._grid_disp.shape[0]:
+            idx_row = torch.arange(p, device=curr.device).unsqueeze(0).expand_as(row_arg)
+            d_match = self._grid_disp[idx_row, row_arg]  # [B, P]
+            w = row_max.clamp(min=0.0)
+            w_disp = (d_match * w).sum(dim=-1) / w.sum(dim=-1).clamp(min=1e-4)
+        else:
+            w_disp = torch.zeros_like(cls_cos)
+
+        return torch.stack(
+            [
+                cls_cos,
+                diag_mean,
+                row_max.mean(dim=-1),
+                row_sorted[:, i25],
+                row_sorted[:, i75],
+                col_max.mean(dim=-1),
+                col_sorted[:, i25],
+                col_sorted[:, i75],
+                top_mean,
+                w_disp,
+            ],
+            dim=-1,
+        )
+
+    def forward(self, curr: torch.Tensor, goal: torch.Tensor) -> torch.Tensor:
+        b = curr.shape[0]
+        parts = [
+            self.cls.expand(b, -1, -1),
+            self.proj(curr) + self.pos + self.kind[0],
+            self.proj(goal) + self.pos + self.kind[1],
+        ]
+        x = self.encoder(torch.cat(parts, dim=1))
+        feat = self.norm(x[:, 0])
+        if self.use_sim_stats:
+            sim_stats = self._compute_sim_stats(curr, goal).to(feat.dtype)
+            feat = torch.cat([feat, sim_stats], dim=-1)
+        return nn.functional.softplus(self.head(feat)).squeeze(-1)
+

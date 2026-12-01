@@ -444,6 +444,31 @@ def evaluate(
 
 # Train utils for NOMAD
 
+def encode_goal_pos_sym6(goal_pos: torch.Tensor) -> torch.Tensor:
+    """Non-negative, exact left-right symmetric 6D goal_pos encoding for Mish-prefixed UNet cond_encoder.
+
+    Raw 2D (gx, gy) passed into ConditionalResidualBlock1D.cond_encoder (Mish -> Linear) collapses
+    negative gy (right turns) to ~0 for gy < -1.2 because Mish(x) -> 0 as x -> -inf.
+    This encoding maps (gx, gy) -> [log1p(gx+), log1p(gx-), log1p(gy+), log1p(gy-), 2*sin+, 2*sin-],
+    keeping all 6 channels >= 0 (strictly monotonic through Mish) with exact mirror symmetry.
+    """
+    gx = goal_pos[..., 0:1]
+    gy = goal_pos[..., 1:2]
+    norm = torch.sqrt(gx * gx + gy * gy + 1e-8)
+    sin_th = gy / norm
+    return torch.cat(
+        [
+            torch.log1p(F.relu(gx)),
+            torch.log1p(F.relu(-gx)),
+            torch.log1p(F.relu(gy)),
+            torch.log1p(F.relu(-gy)),
+            2.0 * F.relu(sin_th),
+            2.0 * F.relu(-sin_th),
+        ],
+        dim=-1,
+    )
+
+
 def append_goal_pos(cond, goal_pos, goal_mask):
     """Append relative goal_pos to a diffusion condition.
 
